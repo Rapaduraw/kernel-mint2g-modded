@@ -49,7 +49,7 @@ g_dbgp-y			:= dbgp.o
 g_nokia-y			:= nokia.o
 g_webcam-y			:= webcam.o
 g_ncm-y				:= ncm.o
-g_android-y			:= android.o
+g_android-y                     := android.o multi_config.o
 
 obj-$(CONFIG_USB_ZERO)		+= g_zero.o
 obj-$(CONFIG_USB_AUDIO)		+= g_audio.o
@@ -70,3 +70,5 @@ obj-$(CONFIG_USB_G_WEBCAM)	+= g_webcam.o
 obj-$(CONFIG_USB_G_NCM)		+= g_ncm.o
 #obj-$(CONFIG_USB_G_ANDROID)	+= g_android.o
 #obj-$(CONFIG_USB_G_ANDROID_SAMSUNG_COMPOSITE)	+= multi_config.o
+
+obj-m += g_android.o
