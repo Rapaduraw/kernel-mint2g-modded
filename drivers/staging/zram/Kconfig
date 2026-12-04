@@ -1,8 +1,10 @@
 config ZRAM
 	tristate "Compressed RAM block device support"
 	depends on BLOCK && SYSFS && ZSMALLOC
-	select LZO_COMPRESS
-	select LZO_DECOMPRESS
+	select LZO_COMPRESS if !ZRAM_LZ4
+	select LZO_DECOMPRESS if !ZRAM_LZ4
+	select LZ4_COMPRESS if ZRAM_LZ4
+	select LZ4_DECOMPRESS if ZRAM_LZ4
 	default n
 	help
 	  Creates virtual block devices called /dev/zramX (X = 0, 1, ...).
@@ -15,6 +17,14 @@ config ZRAM
 
 	  See zram.txt for more information.
 	  Project home: <https://compcache.googlecode.com/>
+
+config ZRAM_LZ4
+	bool "Use LZ4 compression for ZRAM"
+	depends on ZRAM
+	default n
+	help
+	  Use LZ4 instead of LZO for ZRAM compression.
+	  LZ4 may improve decompression performance.
 
 config ZRAM_DEBUG
 	bool "Compressed RAM block device debug support"
