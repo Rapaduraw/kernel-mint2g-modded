@@ -6227,9 +6227,12 @@ dhdsdio_isr(void *arg)
 	}
 
 #ifdef BCMSPI_ANDROID
-	bcmsdh_oob_intr_set(0);
+	printk_once(KERN_INFO "IRQDIAG: before oob: disabled=%d\n", irqs_disabled());
+    bcmsdh_oob_intr_set(0);
+    printk_once(KERN_INFO "IRQDIAG: after oob: disabled=%d\n", irqs_disabled());
 #endif /* BCMSPI_ANDROID */
 	bcmsdh_intr_disable(sdh);
+    printk_once(KERN_INFO "IRQDIAG: after SPI: disabled=%d\n", irqs_disabled());
 	bus->intdis = TRUE;
 
 #if defined(SDIO_ISR_THREAD)
