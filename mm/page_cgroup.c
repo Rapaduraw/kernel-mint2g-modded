@@ -20,7 +20,127 @@ static void __meminit init_page_cgroup(struct page_cgroup *pc, unsigned long id)
 }
 static unsigned long total_usage;
 
-#if !defined(CONFIG_SPARSEMEM)
+#if defined(CONFIG_PCG_COMPACT_FLATMEM)
+
+#define PCG_PFN_SHIFT (PCG_BLOCK_SHIFT - PAGE_SHIFT)
+#define PCG_BLOCK_PAGES (1UL << PCG_PFN_SHIFT)
+#define PCG_BLOCK_MASK (PCG_BLOCK_PAGES - 1)
+#define PCG_NR_BLOCKS (1UL << PCG_ARRAYID_WIDTH)
+
+static struct page_cgroup *pcg_blocks[PCG_NR_BLOCKS];
+
+void __meminit pgdat_page_cgroup_init(struct pglist_data *pgdat)
+{
+pgdat->node_page_cgroup = NULL;
+}
+
+struct page_cgroup *lookup_page_cgroup(struct page *page)
+{
+unsigned long pfn = page_to_pfn(page);
+unsigned long id = pfn >> PCG_PFN_SHIFT;
+struct page_cgroup *base;
+
+if (unlikely(id >= PCG_NR_BLOCKS))
+return NULL;
+
+base = pcg_blocks[id];
+if (unlikely(!base))
+return NULL;
+
+return base + (pfn & PCG_BLOCK_MASK);
+}
+
+struct page *lookup_cgroup_page(struct page_cgroup *pc)
+{
+unsigned long id = page_cgroup_array_id(pc);
+struct page_cgroup *base = pcg_blocks[id];
+unsigned long offset;
+struct page *page;
+
+BUG_ON(!base);
+offset = pc - base;
+BUG_ON(offset >= PCG_BLOCK_PAGES);
+
+page = pfn_to_page((id << PCG_PFN_SHIFT) + offset);
+VM_BUG_ON(pc != lookup_page_cgroup(page));
+
+return page;
+}
+
+void __init page_cgroup_init_flatmem(void)
+{
+struct page_cgroup *base;
+unsigned long pfn, end_pfn, id, index;
+unsigned long blocks = 0;
+unsigned long valid_pages = 0;
+unsigned long table_size;
+pg_data_t *pgdat = NODE_DATA(0);
+
+if (mem_cgroup_disabled())
+return;
+
+BUILD_BUG_ON(PAGE_SHIFT != 12);
+BUILD_BUG_ON(sizeof(struct page_cgroup) != 16);
+
+table_size = PCG_BLOCK_PAGES * sizeof(struct page_cgroup);
+end_pfn = pgdat->node_start_pfn + pgdat->node_spanned_pages;
+
+for (pfn = pgdat->node_start_pfn; pfn < end_pfn; pfn++) {
+if (!pfn_valid(pfn))
+continue;
+
+valid_pages++;
+id = pfn >> PCG_PFN_SHIFT;
+
+BUG_ON(id >= PCG_NR_BLOCKS);
+
+if (pcg_blocks[id])
+continue;
+
+base = __alloc_bootmem_node_nopanic(pgdat,
+table_size, PAGE_SIZE,
+__pa(MAX_DMA_ADDRESS));
+
+if (!base)
+panic("Compact page_cgroup: out of memory");
+
+for (index = 0; index < PCG_BLOCK_PAGES; index++)
+init_page_cgroup(base + index, id);
+
+pcg_blocks[id] = base;
+total_usage += table_size;
+blocks++;
+}
+
+/*
+ * Verify both lookup directions for every valid PFN before
+ * allowing the memory controller to use the tables.
+ */
+for (pfn = pgdat->node_start_pfn; pfn < end_pfn; pfn++) {
+struct page *page;
+struct page_cgroup *pc;
+
+if (!pfn_valid(pfn))
+continue;
+
+page = pfn_to_page(pfn);
+pc = lookup_page_cgroup(page);
+
+BUG_ON(!pc);
+BUG_ON(lookup_cgroup_page(pc) != page);
+}
+
+printk(KERN_INFO "page_cgroup: compact FLATMEM enabled\n");
+printk(KERN_INFO "page_cgroup: %lu blocks, %lu valid pages\n",
+blocks, valid_pages);
+printk(KERN_INFO "page_cgroup: lookup self-test passed\n");
+printk(KERN_INFO "page_cgroup: directory size %lu bytes\n",
+(unsigned long)sizeof(pcg_blocks));
+printk(KERN_INFO "allocated %ld bytes of page_cgroup\n",
+total_usage);
+}
+
+#elif !defined(CONFIG_SPARSEMEM)
 
 
 void __meminit pgdat_page_cgroup_init(struct pglist_data *pgdat)

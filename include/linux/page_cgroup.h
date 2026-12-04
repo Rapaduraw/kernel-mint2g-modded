@@ -122,7 +122,18 @@ static inline void move_unlock_page_cgroup(struct page_cgroup *pc,
 	local_irq_restore(*flags);
 }
 
-#ifdef CONFIG_SPARSEMEM
+/*
+ * Compact page_cgroup tables for 32-bit ARM FLATMEM.
+ * Each table covers 1 MiB of physical address space.
+ */
+#if defined(CONFIG_ARM) && defined(CONFIG_FLATMEM) && \
+    defined(CONFIG_HAVE_MEMBLOCK) && !defined(CONFIG_NUMA) && \
+    !defined(CONFIG_MEMORY_HOTPLUG) && \
+    !defined(CONFIG_PHYS_ADDR_T_64BIT)
+#define CONFIG_PCG_COMPACT_FLATMEM
+#define PCG_BLOCK_SHIFT         20
+#define PCG_ARRAYID_WIDTH       12
+#elif defined(CONFIG_SPARSEMEM)
 #define PCG_ARRAYID_WIDTH	SECTIONS_SHIFT
 #else
 #define PCG_ARRAYID_WIDTH	NODES_SHIFT
