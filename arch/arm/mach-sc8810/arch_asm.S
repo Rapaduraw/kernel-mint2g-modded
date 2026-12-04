@@ -15,6 +15,8 @@
 #include <asm/assembler.h>
 #include <asm/vfpmacros.h>
 
+    .fpu neon
+
 ENTRY(arch_init_neon)
 	mrc     p15, 0, r0, c1, c0, 2	/*read CACR into r1*/
 	orr      r0, r0, #(0xf << 20)    /*enable full access for p10 & p11*/
